@@ -1,0 +1,324 @@
+{% extends "base.html" %} {% block title %}Weather Prediction - Project APAW{% endblock %}
+{% block meta_description %}GAN-ready weather prediction overview for all APAW monitoring stations.{% endblock %}
+{% block extra_css %}
+<style>
+	.weather-prediction-accordion .accordion-item {
+		border: 1px solid rgba(15, 23, 42, 0.1);
+		border-radius: 14px;
+		overflow: hidden;
+		margin-bottom: 14px;
+		background: #ffffff;
+	}
+
+	.weather-prediction-accordion .accordion-button {
+		background: #f8fafc;
+		box-shadow: none;
+		padding: 0.9rem 1.1rem;
+	}
+
+	.weather-prediction-accordion .accordion-button:not(.collapsed) {
+		background: #eef6ff;
+		color: #0f172a;
+	}
+
+	.weather-prediction-station-title {
+		font-size: 1rem;
+		font-weight: 700;
+		color: #0f172a;
+	}
+
+	.weather-prediction-station-subtitle {
+		font-size: 0.78rem;
+		color: #6b7280;
+	}
+
+	.weather-forecast-row {
+		display: grid;
+		grid-template-columns: minmax(160px, 220px) 1fr auto;
+		gap: 12px;
+		align-items: center;
+		padding: 12px;
+		border: 1px solid rgba(15, 23, 42, 0.08);
+		border-radius: 12px;
+		background: #ffffff;
+		margin-bottom: 10px;
+	}
+
+	.weather-forecast-row:last-child {
+		margin-bottom: 0;
+	}
+
+	.weather-forecast-main h5 {
+		margin: 0;
+		font-size: 0.95rem;
+		font-weight: 700;
+		color: #0f172a;
+	}
+
+	.weather-forecast-main p {
+		margin: 2px 0 0;
+		font-size: 0.76rem;
+		color: #64748b;
+	}
+
+	.weather-forecast-outlook {
+		font-size: 0.82rem;
+		color: #334155;
+		line-height: 1.3;
+	}
+
+	.weather-metric-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		justify-content: flex-end;
+	}
+
+	.weather-metric-chip {
+		background: #f8fafc;
+		border: 1px solid rgba(15, 23, 42, 0.1);
+		border-radius: 999px;
+		padding: 4px 10px;
+		font-size: 0.76rem;
+		font-weight: 600;
+		color: #0f172a;
+		white-space: nowrap;
+	}
+
+	.weather-forecast-source {
+		font-size: 0.72rem;
+		color: #64748b;
+		margin-top: 4px;
+	}
+
+	.prediction-chart-toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 8px;
+	}
+
+	.prediction-station-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.prediction-station-legend-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 10px;
+		border: 1px solid rgba(15, 23, 42, 0.1);
+		border-radius: 999px;
+		font-size: 0.75rem;
+		color: #0f172a;
+		background: #f8fafc;
+	}
+
+	.prediction-station-legend-swatch {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		flex-shrink: 0;
+	}
+
+	.prediction-chart-controls {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.prediction-chart-controls .btn {
+		font-size: 0.78rem;
+		padding: 5px 10px;
+	}
+
+	@media (max-width: 991.98px) {
+		.weather-forecast-row {
+			grid-template-columns: 1fr;
+			gap: 8px;
+		}
+
+		.weather-metric-chips {
+			justify-content: flex-start;
+		}
+	}
+</style>
+{% endblock %}
+{% block content %}
+<section class="page-header my-40">
+	<h1 class="page-header__title">WEATHER PREDICTION</h1>
+	<p class="page-header__subtitle">
+		Hourly, daily, and weekly station forecasts in a GAN-ready prediction workflow.
+	</p>
+</section>
+
+<section class="my-40">
+	<div class="row">
+		<div class="col-12">
+			<div class="content-card content-card--accent">
+				<div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+					<div>
+						<h2 class="h5 fw-semibold text-dark-gray mb-2" data-pred-model-name>{{ prediction_overview.model.name }}</h2>
+						<p class="text-dark-gray mb-0" data-pred-model-message>{{ prediction_overview.model.message }}</p>
+					</div>
+					<div class="text-lg-end">
+						<div class="fw-semibold text-dark-gray" data-pred-model-status>{{ prediction_overview.model.status }}</div>
+						<small class="text-muted">Generated <span data-pred-generated-at>{{ prediction_overview.generated_at | format_datetime_full }}</span></small>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<section class="mb-40">
+	<div class="row g-3">
+		<div class="col-12">
+			<div class="chart-wrapper">
+				<div class="chart-header">
+					<h5 class="chart-title mb-0">
+						<i class="fas fa-chart-line chart-title__icon" aria-hidden="true"></i>
+						Prediction Record Charts
+					</h5>
+					<div class="text-muted small">
+						Each refresh records new predicted temperature values per station using station colors.
+					</div>
+				</div>
+				<div class="prediction-chart-toolbar">
+					<div class="prediction-station-legend">
+						{% for site in sites %}
+						<div class="prediction-station-legend-item">
+							<span
+								class="prediction-station-legend-swatch"
+								style="background-color: {{ station_colors.get(site.id, '#334155') }};"
+							></span>
+							{{ site.name }}
+						</div>
+						{% endfor %}
+					</div>
+					<div class="prediction-chart-controls">
+						<button type="button" class="btn btn-sm btn-outline-primary" data-prediction-toggle-recording>
+							Pause Recording
+						</button>
+						<button type="button" class="btn btn-sm btn-outline-danger" data-prediction-clear-history>
+							Clear History
+						</button>
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-prediction-export="hourly">
+							Export Hourly CSV
+						</button>
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-prediction-export="daily">
+							Export Daily CSV
+						</button>
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-prediction-export="weekly">
+							Export Weekly CSV
+						</button>
+					</div>
+				</div>
+				<div class="row g-3 mt-1">
+					<div class="col-12">
+						<div id="prediction-chart-hourly" style="height: 260px; width: 100%;"></div>
+					</div>
+					<div class="col-12">
+						<div id="prediction-chart-daily" style="height: 260px; width: 100%;"></div>
+					</div>
+					<div class="col-12">
+						<div id="prediction-chart-weekly" style="height: 260px; width: 100%;"></div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<section class="mb-40">
+	<div class="row">
+		<div class="col-12">
+			<div class="accordion weather-prediction-accordion" id="weatherPredictionAccordion">
+				{% for station in prediction_overview.stations %}
+				<div class="accordion-item" data-station-id="{{ station.id }}">
+					<h2 class="accordion-header" id="heading-{{ station.id }}">
+						<button
+							class="accordion-button {% if not loop.first %}collapsed{% endif %}"
+							type="button"
+							data-bs-toggle="collapse"
+							data-bs-target="#collapse-{{ station.id }}"
+							aria-expanded="{{ 'true' if loop.first else 'false' }}"
+							aria-controls="collapse-{{ station.id }}"
+						>
+							<div>
+								<div class="weather-prediction-station-title">
+									<i class="fas fa-map-pin me-1" aria-hidden="true"></i>
+									<span data-station-name>{{ station.name }}</span>
+								</div>
+								<div class="weather-prediction-station-subtitle">Hourly, daily, and weekly forecast summary</div>
+							</div>
+						</button>
+					</h2>
+					<div
+						id="collapse-{{ station.id }}"
+						class="accordion-collapse collapse {% if loop.first %}show{% endif %}"
+						aria-labelledby="heading-{{ station.id }}"
+						data-bs-parent="#weatherPredictionAccordion"
+					>
+						<div class="accordion-body pt-2">
+							{% for key in ['hourly', 'daily', 'weekly'] %}
+							{% set forecast = station.predictions[key] %}
+							<div class="weather-forecast-row" data-forecast-card data-horizon-key="{{ key }}">
+								<div class="weather-forecast-main">
+									<h5 data-forecast-title>{{ forecast.title }}</h5>
+									<p>
+										<span data-forecast-horizon>{{ forecast.horizon }}</span>
+										• <span data-forecast-confidence>{{ forecast.confidence }}% confidence</span>
+									</p>
+								</div>
+
+								<div class="weather-forecast-outlook" data-forecast-outlook>{{ forecast.outlook }}</div>
+
+								<div class="weather-metric-chips">
+									<div class="weather-metric-chip" data-forecast-temperature-wrap>
+										Temp:
+										{% if forecast.temperature is not none %}
+										<span data-temp-c="{{ forecast.temperature }}" data-temp-decimals="1">{{ '%.1f'|format(forecast.temperature) }}</span><span data-temp-unit>&deg;C</span>
+										{% else %}
+										--
+										{% endif %}
+									</div>
+									<div class="weather-metric-chip" data-forecast-humidity>
+										Humidity:
+										{% if forecast.humidity is not none %}
+										{{ '%.1f'|format(forecast.humidity) }}%
+										{% else %}
+										--
+										{% endif %}
+									</div>
+									<div class="weather-metric-chip" data-forecast-rainfall>
+										Rain:
+										{% if forecast.rainfall is not none %}
+										{{ '%.2f'|format(forecast.rainfall) }} mm/hr
+										{% else %}
+										--
+										{% endif %}
+									</div>
+								</div>
+
+								<div class="weather-forecast-source" data-forecast-source>{{ forecast.source }}</div>
+							</div>
+							{% endfor %}
+						</div>
+					</div>
+				</div>
+				{% endfor %}
+			</div>
+		</div>
+	</div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/vendor/canvasjs.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/weather-prediction-page.js') }}"></script>
+{% endblock %}

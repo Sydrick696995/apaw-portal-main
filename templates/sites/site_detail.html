@@ -1,0 +1,1135 @@
+{% extends 'base.html' %} {% block title %} {{ site.name if site else
+'SiteDetails' }}{% endblock %} {% block content %}
+<section class="py-40">
+	<div class="row row-gap-4">
+		<div class="col-xxl-8">
+			<!-- Current Weather Card -->
+			<div class="weekly-forecast mb-32">
+				<div class="row row-gap-sm-5 row-gap-4">
+					<div class="col-lg-4">
+						<div class="selected-location">
+							<div class="img-block">
+								<h4 class="color-white p-3">
+									{{ site.name if site else 'Weather Station' }}
+								</h4>
+								<img
+									src="{{ url_for('static', filename='media/forecast-icons/sunny2.png') }}"
+									id="main-weather-icon"
+									data-rainfall="{{ latest.HourlyRain if latest else '' }}"
+									data-timestamp="{{ latest.DateTime if latest else '' }}"
+									alt="Weather condition"
+								/>
+								<div
+									class="pt-2 fw-500 h3 color-white align-items-center gap-1"
+								>
+									<p>
+										<span
+											>{{ "%.2f"|format(latest.HourlyRain|float) if latest and
+											latest.HourlyRain is not none else '--' }}</span
+										>
+										<span>mm/hr</span>
+									</p>
+								</div>
+								<p class="color-white">
+									<small
+										>{{ latest.DateTime|format_datetime_full if latest else '--'
+										}}</small
+									>
+								</p>
+							</div>
+						</div>
+					</div>
+					<div class="col-lg-8">
+						<div class="row weekly-forecast-carousel">
+							{% for row in weather[:6] %}
+							<div class="col-12">
+								<div class="week-day-card">
+									<div class="d-flex align-items-center column-gap-4">
+										<img
+											src="{{ url_for('static', filename='media/forecast-icons/light-rain.png') }}"
+											alt="Rainfall"
+										/>
+										<div>
+											<h4 class="bold-text color-black">
+												{{ "%.2f"|format(row.HourlyRain|float) if row.HourlyRain
+												is not none else '--' }}
+											</h4>
+											<p class="fw-500 light-gray d-flex align-items-center">
+												mm/hr
+											</p>
+										</div>
+									</div>
+									<div>
+										{% if current_site_id != 'St4' %}
+										<p class="light-black fw-600">
+											Water Level: {{ "%.1f"|format(row.WaterLevel|float) if
+											row.WaterLevel is not none else '--' }} cm
+										</p>
+										{% endif %}
+										<p class="color-gray fw-500">
+											{{ row.SensorTime|format_time('%I:%M:%S %p') }}
+										</p>
+									</div>
+								</div>
+							</div>
+							{% endfor %}
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- Weather Details -->
+			<div class="today-highlights">
+				<h5 class="mb-20">Weather Details</h5>
+				{% set col_class = 'col-6 col-lg-3' if site.has_wind_sensor else 'col-6'
+				%}
+				<div class="row g-3">
+					{% if site.has_wind_sensor %}
+					<div class="{{ col_class }}">
+						<div class="today-highlight-card today-highlight-card--compact">
+							<div class="metric-header">
+								<img
+									src="{{ url_for('static', filename='media/icons/wind_speed.svg') }}"
+									alt="Wind Speed"
+									class="metric-icon"
+								/>
+								<div class="metric-label">
+									<h5 class="light-black metric-title">Wind Speed</h5>
+									<span class="h4 metric-value bold-text"
+										>{{ "%.2f"|format(latest.WindSpeed|float) if latest and
+										latest.WindSpeed is not none else '--' }}</span
+									>
+									<span class="fw-500 h6">m/s</span>
+								</div>
+							</div>
+						</div>
+					</div>
+					<div class="{{ col_class }}">
+						<div class="today-highlight-card today-highlight-card--compact">
+							<div class="metric-header">
+								<img
+									src="{{ url_for('static', filename='media/icons/wind_direction.png') }}"
+									alt="Wind Direction"
+									class="metric-icon"
+								/>
+								<div class="metric-label">
+									<h5 class="light-black metric-title">Wind Direction</h5>
+									<span class="h4 metric-value bold-text"
+										>{{ latest.WindDegree if latest and latest.WindDegree is not
+										none else '--' }}&deg;</span
+									>
+									<span class="fw-500 h6"
+										>{{ latest.WindDirection if latest and latest.WindDirection
+										else '--' }}</span
+									>
+								</div>
+							</div>
+						</div>
+					</div>
+					{% endif %}
+					<div class="{{ col_class }}">
+						<div class="today-highlight-card today-highlight-card--compact">
+							<div class="metric-header">
+								<img
+									src="{{ url_for('static', filename='media/icons/temperature.svg') }}"
+									alt="Temperature"
+									class="metric-icon"
+								/>
+								<div class="metric-label">
+									<h5 class="light-black metric-title">Temperature</h5>
+									{% if latest and latest.Temperature is not none %}
+									<span class="h4 metric-value bold-text" data-temp-c="{{ latest.Temperature|float }}" data-temp-decimals="2"
+										>{{ "%.2f"|format(latest.Temperature|float) }}</span
+									>
+									{% else %}
+									<span class="h4 metric-value bold-text">--</span>
+									{% endif %}
+									<span class="fw-500 h6" data-temp-unit>&deg;C</span>
+								</div>
+							</div>
+						</div>
+					</div>
+					<div class="{{ col_class }}">
+						<div class="today-highlight-card today-highlight-card--compact">
+							<div class="metric-header">
+								<img
+									src="{{ url_for('static', filename='media/icons/humidity.svg') }}"
+									alt="Humidity"
+									class="metric-icon"
+								/>
+								<div class="metric-label">
+									<h5 class="light-black metric-title">Humidity</h5>
+									<span class="h4 metric-value bold-text"
+										>{{ "%.2f"|format(latest.Humidity|float) if latest and
+										latest.Humidity is not none else '--' }}</span
+									>
+									<span class="h6">%</span>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Other Stations Sidebar -->
+		<div class="col-xxl-4">
+			<div class="cities-forecast">
+				<h5 class="mb-24">Other Stations</h5>
+				<div class="row row-gap-3">
+					{% for station in sites %} {% if station.id != current_site_id %} {%
+					set station_data = all_stations_latest.get(station.id, {}) if
+					all_stations_latest else {} %}
+					<div class="col-xxl-12 col-sm-6">
+						<a
+							href="{{ url_for('web.site_detail', site_id=station.id) }}"
+							class="cities-forecast-card d-block text-decoration-none"
+						>
+							<div class="station-content">
+								<div class="station-info">
+									<h6 class="light-black">{{ station.name }}</h6>
+									{% if station.id != 'St4' %}
+									<p class="fw-500 light-gray station-metrics">
+										<span class="n-text"
+											>Water Level: {{
+											"%.1f"|format(station_data.WaterLevel|float) if
+											station_data and station_data.WaterLevel is not none else
+											'0.0' }} cm</span
+										>
+									</p>
+									{% endif %}
+								</div>
+								<div>
+									<h4 class="color-black bold-text station-temp">
+										{{ "%.2f"|format(station_data.HourlyRain|float) if
+										station_data and station_data.HourlyRain is not none else
+										'0.00' }}
+									</h4>
+									<p class="fw-500 n-text">mm/hr</p>
+								</div>
+							</div>
+						</a>
+					</div>
+					{% endif %} {% endfor %}
+					<div class="col-12">
+						<a href="{{ url_for('web.home') }}" class="cus-btn w-100"
+							>See Summary Dashboard <span></span
+						></a>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- PRECIPITATION CHART -->
+<section>
+	<div class="chart-container">
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--left"
+			id="btn-prev-day"
+			aria-label="View previous day"
+		>
+			<i class="fas fa-chevron-left" aria-hidden="true"></i>
+		</button>
+		<div class="chart-wrapper">
+			<div class="chart-header">
+				<h5 class="chart-title precipitation-title">
+					<i class="fas fa-cloud-rain chart-title__icon" aria-hidden="true"></i>
+					{{ site.name }} - Hourly Rainfall
+				</h5>
+				<div class="chart-controls">
+					<div class="date-picker-inline">
+						<i class="fas fa-calendar-alt" aria-hidden="true"></i>
+						<label for="datePicker" class="sr-only">Select date</label>
+						<span class="date-picker-label" aria-hidden="true"
+							>Select Date:</span
+						>
+						<input
+							type="date"
+							id="datePicker"
+							class="date-picker-inline__input"
+						/>
+					</div>
+					<button
+						type="button"
+						id="btn-export-csv"
+						class="export-btn-inline"
+						aria-label="Export CSV"
+					>
+						<i class="fas fa-download" aria-hidden="true"></i>
+						<span class="export-btn-text">Export CSV</span>
+					</button>
+				</div>
+			</div>
+			<div
+				class="chart-loading hidden"
+				id="chart-loading"
+				role="status"
+				aria-live="polite"
+			>
+				<div class="chart-loading__spinner" aria-hidden="true"></div>
+				<p class="chart-loading__text">Loading precipitation data...</p>
+			</div>
+			<div
+				id="precipitationChart"
+				class="chart-canvas"
+				role="img"
+				aria-label="Precipitation chart"
+			></div>
+			<div class="chart-error hidden" id="chart-error" role="alert">
+				<i
+					class="fas fa-exclamation-triangle chart-error__icon"
+					aria-hidden="true"
+				></i>
+				<h3 class="chart-error__title">Unable to Load Data</h3>
+				<p class="chart-error__message">Error loading precipitation data.</p>
+				<button type="button" class="chart-error__btn" data-action="retry">
+					<i class="fas fa-redo" aria-hidden="true"></i> Retry
+				</button>
+			</div>
+		</div>
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--right"
+			id="btn-next-day"
+			aria-label="View next day"
+		>
+			<i class="fas fa-chevron-right" aria-hidden="true"></i>
+		</button>
+	</div>
+</section>
+
+<!-- DAILY RAINFALL TRENDS - Single station view -->
+<section class="pt-40">
+	<div class="chart-container">
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--left"
+			id="rainfall-trends-prev"
+			aria-label="View previous months"
+		>
+			<i class="fas fa-chevron-left" aria-hidden="true"></i>
+		</button>
+		<div class="chart-wrapper">
+			<div class="chart-header">
+				<h5 class="chart-title precipitation-title">
+					<i class="fas fa-chart-line chart-title__icon" aria-hidden="true"></i>
+					{{ site.name }} - Daily Rainfall Trends
+				</h5>
+				<div class="chart-controls">
+					<div class="date-picker-inline">
+						<i class="fas fa-calendar-alt" aria-hidden="true"></i>
+						<label for="rainfallTrendsPeriod" class="sr-only"
+							>Select period</label
+						>
+						<select id="rainfallTrendsPeriod" class="date-picker-inline__input">
+							<option value="">Loading...</option>
+						</select>
+					</div>
+					<div class="date-picker-inline">
+						<label for="rainfallTrendsMonth" class="sr-only"
+							>Select month</label
+						>
+						<select id="rainfallTrendsMonth" class="date-picker-inline__input">
+							<option value="">All months</option>
+						</select>
+					</div>
+				</div>
+			</div>
+			<div
+				class="chart-loading hidden"
+				id="rainfall-trends-loading"
+				role="status"
+				aria-live="polite"
+			>
+				<div class="chart-loading__spinner" aria-hidden="true"></div>
+				<p class="chart-loading__text">Loading rainfall trends...</p>
+			</div>
+			<div
+				id="rainfallTrendsChart"
+				class="chart-canvas"
+				role="img"
+				aria-label="Daily rainfall trends chart"
+			></div>
+			<div class="chart-error hidden" id="rainfall-trends-error" role="alert">
+				<i
+					class="fas fa-exclamation-triangle chart-error__icon"
+					aria-hidden="true"
+				></i>
+				<h3 class="chart-error__title">Unable to Load Data</h3>
+				<p class="chart-error__message">Error loading rainfall trends.</p>
+				<button
+					type="button"
+					class="chart-error__btn"
+					id="rainfall-trends-retry"
+				>
+					<i class="fas fa-redo" aria-hidden="true"></i> Retry
+				</button>
+			</div>
+		</div>
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--right"
+			id="rainfall-trends-next"
+			aria-label="View next months"
+		>
+			<i class="fas fa-chevron-right" aria-hidden="true"></i>
+		</button>
+	</div>
+</section>
+
+<section class="pt-40">
+	<div class="chart-container">
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--left"
+			id="btn-temp-prev-day"
+			aria-label="View previous day"
+		>
+			<i class="fas fa-chevron-left" aria-hidden="true"></i>
+		</button>
+		<div class="chart-wrapper">
+			<div class="chart-header">
+				<h5 class="chart-title">
+					<img
+						src="{{ url_for('static', filename='media/icons/temperature.svg') }}"
+						alt="Temperature"
+						class="chart-title__image-icon"
+					/>
+					{{ site.name }} - Hourly Temperature
+				</h5>
+				<div class="chart-controls">
+					<div class="date-picker-inline">
+						<i class="fas fa-calendar-alt" aria-hidden="true"></i>
+						<label for="temperatureDatePicker" class="sr-only">Select date</label>
+						<span class="date-picker-label" aria-hidden="true">Select Date:</span>
+						<input
+							type="date"
+							id="temperatureDatePicker"
+							class="date-picker-inline__input"
+						/>
+					</div>
+					<button
+						type="button"
+						id="btn-export-temperature-csv"
+						class="export-btn-inline"
+						aria-label="Export CSV"
+					>
+						<i class="fas fa-download" aria-hidden="true"></i>
+						<span class="export-btn-text">Export CSV</span>
+					</button>
+				</div>
+			</div>
+			<div class="chart-loading hidden" id="temperature-chart-loading" role="status" aria-live="polite">
+				<div class="chart-loading__spinner" aria-hidden="true"></div>
+				<p class="chart-loading__text">Loading temperature data...</p>
+			</div>
+			<div id="temperatureChart" class="chart-canvas" role="img" aria-label="Temperature chart"></div>
+			<div class="chart-error hidden" id="temperature-chart-error" role="alert">
+				<i class="fas fa-exclamation-triangle chart-error__icon" aria-hidden="true"></i>
+				<h3 class="chart-error__title">Unable to Load Data</h3>
+				<p class="chart-error__message">Error loading temperature data.</p>
+				<button type="button" class="chart-error__btn" id="temperature-chart-retry">
+					<i class="fas fa-redo" aria-hidden="true"></i> Retry
+				</button>
+			</div>
+		</div>
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--right"
+			id="btn-temp-next-day"
+			aria-label="View next day"
+		>
+			<i class="fas fa-chevron-right" aria-hidden="true"></i>
+		</button>
+	</div>
+</section>
+
+<section class="pt-40">
+	<div class="chart-container">
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--left"
+			id="temperature-trends-prev"
+			aria-label="View previous months"
+		>
+			<i class="fas fa-chevron-left" aria-hidden="true"></i>
+		</button>
+		<div class="chart-wrapper">
+			<div class="chart-header">
+				<h5 class="chart-title">
+					<img
+						src="{{ url_for('static', filename='media/icons/temperature.svg') }}"
+						alt="Temperature"
+						class="chart-title__image-icon"
+					/>
+					{{ site.name }} - Daily Temperature Trends
+				</h5>
+				<div class="chart-controls">
+					<div class="date-picker-inline">
+						<i class="fas fa-calendar-alt" aria-hidden="true"></i>
+						<label for="temperatureTrendsPeriod" class="sr-only">Select period</label>
+						<select id="temperatureTrendsPeriod" class="date-picker-inline__input">
+							<option value="">Loading...</option>
+						</select>
+					</div>
+					<div class="date-picker-inline">
+						<label for="temperatureTrendsMonth" class="sr-only">Select month</label>
+						<select id="temperatureTrendsMonth" class="date-picker-inline__input">
+							<option value="">All months</option>
+						</select>
+					</div>
+				</div>
+			</div>
+			<div class="chart-loading hidden" id="temperature-trends-loading" role="status" aria-live="polite">
+				<div class="chart-loading__spinner" aria-hidden="true"></div>
+				<p class="chart-loading__text">Loading temperature trends...</p>
+			</div>
+			<div id="temperatureTrendsChart" class="chart-canvas" role="img" aria-label="Daily temperature trends chart"></div>
+			<div class="chart-error hidden" id="temperature-trends-error" role="alert">
+				<i class="fas fa-exclamation-triangle chart-error__icon" aria-hidden="true"></i>
+				<h3 class="chart-error__title">Unable to Load Data</h3>
+				<p class="chart-error__message">Error loading temperature trends.</p>
+				<button type="button" class="chart-error__btn" id="temperature-trends-retry">
+					<i class="fas fa-redo" aria-hidden="true"></i> Retry
+				</button>
+			</div>
+		</div>
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--right"
+			id="temperature-trends-next"
+			aria-label="View next months"
+		>
+			<i class="fas fa-chevron-right" aria-hidden="true"></i>
+		</button>
+	</div>
+</section>
+
+<section class="pt-40">
+	<div class="chart-container">
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--left"
+			id="btn-humidity-prev-day"
+			aria-label="View previous day"
+		>
+			<i class="fas fa-chevron-left" aria-hidden="true"></i>
+		</button>
+		<div class="chart-wrapper">
+			<div class="chart-header">
+				<h5 class="chart-title">
+					<img
+						src="{{ url_for('static', filename='media/icons/humidity.svg') }}"
+						alt="Humidity"
+						class="chart-title__image-icon"
+					/>
+					{{ site.name }} - Hourly Humidity
+				</h5>
+				<div class="chart-controls">
+					<div class="date-picker-inline">
+						<i class="fas fa-calendar-alt" aria-hidden="true"></i>
+						<label for="humidityDatePicker" class="sr-only">Select date</label>
+						<span class="date-picker-label" aria-hidden="true">Select Date:</span>
+						<input
+							type="date"
+							id="humidityDatePicker"
+							class="date-picker-inline__input"
+						/>
+					</div>
+					<button
+						type="button"
+						id="btn-export-humidity-csv"
+						class="export-btn-inline"
+						aria-label="Export CSV"
+					>
+						<i class="fas fa-download" aria-hidden="true"></i>
+						<span class="export-btn-text">Export CSV</span>
+					</button>
+				</div>
+			</div>
+			<div class="chart-loading hidden" id="humidity-chart-loading" role="status" aria-live="polite">
+				<div class="chart-loading__spinner" aria-hidden="true"></div>
+				<p class="chart-loading__text">Loading humidity data...</p>
+			</div>
+			<div id="humidityChart" class="chart-canvas" role="img" aria-label="Humidity chart"></div>
+			<div class="chart-error hidden" id="humidity-chart-error" role="alert">
+				<i class="fas fa-exclamation-triangle chart-error__icon" aria-hidden="true"></i>
+				<h3 class="chart-error__title">Unable to Load Data</h3>
+				<p class="chart-error__message">Error loading humidity data.</p>
+				<button type="button" class="chart-error__btn" id="humidity-chart-retry">
+					<i class="fas fa-redo" aria-hidden="true"></i> Retry
+				</button>
+			</div>
+		</div>
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--right"
+			id="btn-humidity-next-day"
+			aria-label="View next day"
+		>
+			<i class="fas fa-chevron-right" aria-hidden="true"></i>
+		</button>
+	</div>
+</section>
+
+<section class="pt-40">
+	<div class="chart-container">
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--left"
+			id="humidity-trends-prev"
+			aria-label="View previous months"
+		>
+			<i class="fas fa-chevron-left" aria-hidden="true"></i>
+		</button>
+		<div class="chart-wrapper">
+			<div class="chart-header">
+				<h5 class="chart-title">
+					<img
+						src="{{ url_for('static', filename='media/icons/humidity.svg') }}"
+						alt="Humidity"
+						class="chart-title__image-icon"
+					/>
+					{{ site.name }} - Daily Humidity Trends
+				</h5>
+				<div class="chart-controls">
+					<div class="date-picker-inline">
+						<i class="fas fa-calendar-alt" aria-hidden="true"></i>
+						<label for="humidityTrendsPeriod" class="sr-only">Select period</label>
+						<select id="humidityTrendsPeriod" class="date-picker-inline__input">
+							<option value="">Loading...</option>
+						</select>
+					</div>
+					<div class="date-picker-inline">
+						<label for="humidityTrendsMonth" class="sr-only">Select month</label>
+						<select id="humidityTrendsMonth" class="date-picker-inline__input">
+							<option value="">All months</option>
+						</select>
+					</div>
+				</div>
+			</div>
+			<div class="chart-loading hidden" id="humidity-trends-loading" role="status" aria-live="polite">
+				<div class="chart-loading__spinner" aria-hidden="true"></div>
+				<p class="chart-loading__text">Loading humidity trends...</p>
+			</div>
+			<div id="humidityTrendsChart" class="chart-canvas" role="img" aria-label="Daily humidity trends chart"></div>
+			<div class="chart-error hidden" id="humidity-trends-error" role="alert">
+				<i class="fas fa-exclamation-triangle chart-error__icon" aria-hidden="true"></i>
+				<h3 class="chart-error__title">Unable to Load Data</h3>
+				<p class="chart-error__message">Error loading humidity trends.</p>
+				<button type="button" class="chart-error__btn" id="humidity-trends-retry">
+					<i class="fas fa-redo" aria-hidden="true"></i> Retry
+				</button>
+			</div>
+		</div>
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--right"
+			id="humidity-trends-next"
+			aria-label="View next months"
+		>
+			<i class="fas fa-chevron-right" aria-hidden="true"></i>
+		</button>
+	</div>
+</section>
+
+<!-- WATER LEVEL CHART - Only show for stations with water level sensors -->
+{% if current_site_id != 'St4' %}
+<section class="pt-40">
+	<div class="chart-container">
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--left"
+			id="btn-water-prev-day"
+			aria-label="View previous day"
+		>
+			<i class="fas fa-chevron-left" aria-hidden="true"></i>
+		</button>
+		<div class="chart-wrapper">
+			<div class="chart-header">
+				<h5 class="chart-title water-level-title">
+					<i class="fas fa-water chart-title__icon" aria-hidden="true"></i>
+					{{ site.name }} - Hourly Water Level
+				</h5>
+				<div class="chart-controls">
+					<div class="date-picker-inline">
+						<i class="fas fa-calendar-alt" aria-hidden="true"></i>
+						<label for="waterDatePicker" class="sr-only">Select date</label>
+						<span class="date-picker-label" aria-hidden="true"
+							>Select Date:</span
+						>
+						<input
+							type="date"
+							id="waterDatePicker"
+							class="date-picker-inline__input"
+						/>
+					</div>
+					<button
+						type="button"
+						id="btn-export-water-csv"
+						class="export-btn-inline"
+						aria-label="Export CSV"
+					>
+						<i class="fas fa-download" aria-hidden="true"></i>
+						<span class="export-btn-text">Export CSV</span>
+					</button>
+				</div>
+			</div>
+			<div
+				class="chart-loading hidden"
+				id="water-chart-loading"
+				role="status"
+				aria-live="polite"
+			>
+				<div class="chart-loading__spinner" aria-hidden="true"></div>
+				<p class="chart-loading__text">Loading water level data...</p>
+			</div>
+			<div
+				id="waterLevelChart"
+				class="chart-canvas"
+				role="img"
+				aria-label="Water level chart"
+			></div>
+			<div class="chart-error hidden" id="water-chart-error" role="alert">
+				<i
+					class="fas fa-exclamation-triangle chart-error__icon"
+					aria-hidden="true"
+				></i>
+				<h3 class="chart-error__title">Unable to Load Data</h3>
+				<p class="chart-error__message">Error loading water level data.</p>
+				<button type="button" class="chart-error__btn" data-action="retry">
+					<i class="fas fa-redo" aria-hidden="true"></i> Retry
+				</button>
+			</div>
+		</div>
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--right"
+			id="btn-water-next-day"
+			aria-label="View next day"
+		>
+			<i class="fas fa-chevron-right" aria-hidden="true"></i>
+		</button>
+	</div>
+</section>
+
+<!-- DAILY WATER LEVEL TRENDS - Single station view -->
+<section class="pt-40">
+	<div class="chart-container">
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--left"
+			id="water-trends-prev"
+			aria-label="View previous months"
+		>
+			<i class="fas fa-chevron-left" aria-hidden="true"></i>
+		</button>
+		<div class="chart-wrapper">
+			<div class="chart-header">
+				<h5 class="chart-title water-level-title">
+					<i class="fas fa-chart-line chart-title__icon" aria-hidden="true"></i>
+					{{ site.name }} - Daily Water Level Trends
+				</h5>
+				<div class="chart-controls">
+					<div class="date-picker-inline">
+						<i class="fas fa-calendar-alt" aria-hidden="true"></i>
+						<label for="waterTrendsPeriod" class="sr-only">Select period</label>
+						<select id="waterTrendsPeriod" class="date-picker-inline__input">
+							<option value="">Loading...</option>
+						</select>
+					</div>
+					<div class="date-picker-inline">
+						<label for="waterTrendsMonth" class="sr-only">Select month</label>
+						<select id="waterTrendsMonth" class="date-picker-inline__input">
+							<option value="">All months</option>
+						</select>
+					</div>
+				</div>
+			</div>
+			<div
+				class="chart-loading hidden"
+				id="water-trends-loading"
+				role="status"
+				aria-live="polite"
+			>
+				<div class="chart-loading__spinner" aria-hidden="true"></div>
+				<p class="chart-loading__text">Loading water level trends...</p>
+			</div>
+			<div
+				id="waterLevelTrendsChart"
+				class="chart-canvas"
+				role="img"
+				aria-label="Daily water level trends chart"
+			></div>
+			<div class="chart-error hidden" id="water-trends-error" role="alert">
+				<i
+					class="fas fa-exclamation-triangle chart-error__icon"
+					aria-hidden="true"
+				></i>
+				<h3 class="chart-error__title">Unable to Load Data</h3>
+				<p class="chart-error__message">Error loading water level trends.</p>
+				<button type="button" class="chart-error__btn" id="water-trends-retry">
+					<i class="fas fa-redo" aria-hidden="true"></i> Retry
+				</button>
+			</div>
+		</div>
+		<button
+			type="button"
+			class="chart-nav-arrow chart-nav-arrow--right"
+			id="water-trends-next"
+			aria-label="View next months"
+		>
+			<i class="fas fa-chevron-right" aria-hidden="true"></i>
+		</button>
+	</div>
+</section>
+{% endif %} {% endblock %} {% block extra_js %}
+<script src="https://canvasjs.com/assets/script/canvasjs.min.js"></script>
+<script src="{{ url_for('static', filename='js/csv-exporter.js') }}"></script>
+<script src="{{ url_for('static', filename='js/precipitation-chart.js') }}"></script>
+<script src="{{ url_for('static', filename='js/water-level-chart.js') }}"></script>
+<script src="{{ url_for('static', filename='js/weather-metric-chart.js') }}"></script>
+<script src="{{ url_for('static', filename='js/trends-chart.js') }}"></script>
+
+<script>
+	document.addEventListener("DOMContentLoaded", async () => {
+		const stationId = "{{ current_site_id }}";
+		const siteName = "{{ site.name }}";
+		const stationColor = "{{ station_colors.get(current_site_id, '#409ac7') }}";
+		{% set station_thresholds = water_level_thresholds.get(current_site_id) %}
+		const stationThresholds = {% if station_thresholds %}{{ station_thresholds|tojson }}{% else %}null{% endif %};
+
+		if (window.WeatherIcons) {
+			const mainIcon = document.getElementById("main-weather-icon");
+			if (mainIcon) {
+				const rainfall = parseFloat(mainIcon.dataset.rainfall) || 0;
+				const timestamp = mainIcon.dataset.timestamp || null;
+				WeatherIcons.updateIcon(mainIcon, rainfall, timestamp);
+			}
+		}
+
+		const stationConfig = {};
+		if (window.APP_CONFIG?.stations && Array.isArray(window.APP_CONFIG.stations)) {
+			window.APP_CONFIG.stations.forEach((station) => {
+				stationConfig[station.id] = {
+					name: station.name,
+					color: station.color || window.APP_CONFIG.colors?.station_colors?.[station.id.toLowerCase()] || "#409ac7",
+				};
+			});
+		}
+
+		if (!stationConfig[stationId]) {
+			stationConfig[stationId] = { name: siteName, color: stationColor };
+		}
+
+		const singleStationConfig = {
+			[stationId]: stationConfig[stationId],
+		};
+
+		const today = new Date().toISOString().split("T")[0];
+		const pickerIds = [
+			"datePicker",
+			"waterDatePicker",
+			"temperatureDatePicker",
+			"humidityDatePicker",
+		];
+		pickerIds.forEach((id) => {
+			const picker = document.getElementById(id);
+			if (picker) picker.value = today;
+		});
+
+		const readyCallbacks = {};
+		if (window.PageLoader) {
+			readyCallbacks.precipitation = window.PageLoader.registerWithTimeout("precipitation-chart");
+			if (document.getElementById("waterLevelChart")) {
+				readyCallbacks.water = window.PageLoader.registerWithTimeout("water-level-chart");
+			}
+			readyCallbacks.temperature = window.PageLoader.registerWithTimeout("temperature-chart");
+			readyCallbacks.humidity = window.PageLoader.registerWithTimeout("humidity-chart");
+		}
+
+		function markReady(key) {
+			if (readyCallbacks[key]) {
+				readyCallbacks[key]();
+			}
+		}
+
+		async function initTrendChart(config) {
+			if (!document.getElementById(config.chartId)) {
+				return null;
+			}
+
+			const chart = new TrendsChart({
+				dataType: config.dataType,
+				chartId: config.chartId,
+				apiEndpoint: config.apiEndpoint,
+				periodsEndpoint: config.periodsEndpoint,
+				stationConfig: singleStationConfig,
+			});
+
+			await chart.init();
+			chart.elements = {
+				chartContainer: document.getElementById(config.chartId),
+				loading: document.getElementById(config.loadingId),
+				error: document.getElementById(config.errorId),
+				periodSelect: document.getElementById(config.periodId),
+				monthSelect: document.getElementById(config.monthId),
+				prevBtn: document.getElementById(config.prevId),
+				nextBtn: document.getElementById(config.nextId),
+			};
+
+			await chart._loadAvailablePeriods();
+			chart.loadData();
+
+			document.getElementById(config.periodId)?.addEventListener("change", (event) => {
+				const value = event.target.value;
+				chart.currentYear = parseInt(value, 10);
+				chart.currentMonth = null;
+				chart.currentHalf = 0;
+				chart._populateMonthSelect(value);
+				chart.loadData();
+			});
+
+			document.getElementById(config.monthId)?.addEventListener("change", (event) => {
+				chart.currentMonth = event.target.value ? parseInt(event.target.value, 10) : null;
+				chart.loadData();
+			});
+
+			document.getElementById(config.prevId)?.addEventListener("click", () => chart._navigateHalf(-1));
+			document.getElementById(config.nextId)?.addEventListener("click", () => chart._navigateHalf(1));
+			document.getElementById(config.retryId)?.addEventListener("click", () => chart.retry());
+
+			return chart;
+		}
+
+		function bindExport(buttonId, chartRef, exportMethod, pickerId) {
+			document.getElementById(buttonId)?.addEventListener("click", () => {
+				const chartData = chartRef?.getCurrentData ? chartRef.getCurrentData() : chartRef?.chartData;
+				if (!chartData) {
+					alert("No data to export");
+					return;
+				}
+				csvExporter[exportMethod](chartData, document.getElementById(pickerId)?.value);
+			});
+		}
+
+		const csvExporter = new CSVExporter();
+		let precipChart = null;
+		let waterChart = null;
+		let temperatureChart = null;
+		let humidityChart = null;
+		let rainfallTrendsChart = null;
+		let waterTrendsChart = null;
+		let temperatureTrendsChart = null;
+		let humidityTrendsChart = null;
+
+		try {
+			if (document.getElementById("precipitationChart")) {
+				precipChart = new PrecipitationChart({
+					chartId: "precipitationChart",
+					apiEndpoint: "/api/precipitation-data",
+					autoLoad: true,
+					stationConfig,
+					filterStations: [stationId],
+					onDataLoaded: (data) => {
+						const picker = document.getElementById("datePicker");
+						if (picker && data.date) picker.value = data.date;
+						markReady("precipitation");
+					},
+				});
+				await precipChart.init();
+				window.precipChart = precipChart;
+			} else {
+				markReady("precipitation");
+			}
+
+			if (document.getElementById("waterLevelChart")) {
+				waterChart = new WaterLevelChart({
+					chartId: "waterLevelChart",
+					apiEndpoint: "/api/water-level-data",
+					autoLoad: true,
+					stationConfig,
+					filterStations: [stationId],
+					thresholds: stationThresholds,
+					onDataLoaded: (data) => {
+						const picker = document.getElementById("waterDatePicker");
+						if (picker && data.date) picker.value = data.date;
+						markReady("water");
+					},
+					onThresholdBreach: (alert) => console.warn("[FLOOD]", alert),
+				});
+				await waterChart.init();
+				window.waterChart = waterChart;
+			} else {
+				markReady("water");
+			}
+
+			temperatureChart = new WeatherMetricChart({
+				chartId: "temperatureChart",
+				apiEndpoint: "/api/temperature-data",
+				dateRangeEndpoint: "/api/temperature-date-range",
+				metricType: "temperature",
+				yAxisTitle: "Temperature",
+				showControls: true,
+				autoLoad: true,
+				stationConfig,
+				filterStations: [stationId],
+				loadingId: "temperature-chart-loading",
+				errorId: "temperature-chart-error",
+				datePickerId: "temperatureDatePicker",
+				prevButtonId: "btn-temp-prev-day",
+				nextButtonId: "btn-temp-next-day",
+				onDataLoaded: (data) => {
+					const picker = document.getElementById("temperatureDatePicker");
+					if (picker && data.date) picker.value = data.date;
+					markReady("temperature");
+				},
+			});
+			await temperatureChart.init();
+			window.temperatureChart = temperatureChart;
+
+			humidityChart = new WeatherMetricChart({
+				chartId: "humidityChart",
+				apiEndpoint: "/api/humidity-data",
+				dateRangeEndpoint: "/api/humidity-date-range",
+				metricType: "humidity",
+				yAxisTitle: "Humidity (%)",
+				minimum: 0,
+				showControls: true,
+				autoLoad: true,
+				stationConfig,
+				filterStations: [stationId],
+				loadingId: "humidity-chart-loading",
+				errorId: "humidity-chart-error",
+				datePickerId: "humidityDatePicker",
+				prevButtonId: "btn-humidity-prev-day",
+				nextButtonId: "btn-humidity-next-day",
+				onDataLoaded: (data) => {
+					const picker = document.getElementById("humidityDatePicker");
+					if (picker && data.date) picker.value = data.date;
+					markReady("humidity");
+				},
+			});
+			await humidityChart.init();
+			window.humidityChart = humidityChart;
+
+			rainfallTrendsChart = await initTrendChart({
+				dataType: "rainfall",
+				chartId: "rainfallTrendsChart",
+				apiEndpoint: "/api/rainfall-trends",
+				periodsEndpoint: "/api/rainfall-trends/periods",
+				loadingId: "rainfall-trends-loading",
+				errorId: "rainfall-trends-error",
+				periodId: "rainfallTrendsPeriod",
+				monthId: "rainfallTrendsMonth",
+				prevId: "rainfall-trends-prev",
+				nextId: "rainfall-trends-next",
+				retryId: "rainfall-trends-retry",
+			});
+
+			temperatureTrendsChart = await initTrendChart({
+				dataType: "temperature",
+				chartId: "temperatureTrendsChart",
+				apiEndpoint: "/api/temperature-trends",
+				periodsEndpoint: "/api/temperature-trends/periods",
+				loadingId: "temperature-trends-loading",
+				errorId: "temperature-trends-error",
+				periodId: "temperatureTrendsPeriod",
+				monthId: "temperatureTrendsMonth",
+				prevId: "temperature-trends-prev",
+				nextId: "temperature-trends-next",
+				retryId: "temperature-trends-retry",
+			});
+
+			humidityTrendsChart = await initTrendChart({
+				dataType: "humidity",
+				chartId: "humidityTrendsChart",
+				apiEndpoint: "/api/humidity-trends",
+				periodsEndpoint: "/api/humidity-trends/periods",
+				loadingId: "humidity-trends-loading",
+				errorId: "humidity-trends-error",
+				periodId: "humidityTrendsPeriod",
+				monthId: "humidityTrendsMonth",
+				prevId: "humidity-trends-prev",
+				nextId: "humidity-trends-next",
+				retryId: "humidity-trends-retry",
+			});
+
+			if (document.getElementById("waterLevelTrendsChart")) {
+				waterTrendsChart = await initTrendChart({
+					dataType: "waterlevel",
+					chartId: "waterLevelTrendsChart",
+					apiEndpoint: "/api/water-level-trends",
+					periodsEndpoint: "/api/water-level-trends/periods",
+					loadingId: "water-trends-loading",
+					errorId: "water-trends-error",
+					periodId: "waterTrendsPeriod",
+					monthId: "waterTrendsMonth",
+					prevId: "water-trends-prev",
+					nextId: "water-trends-next",
+					retryId: "water-trends-retry",
+				});
+			}
+
+			function syncHourlyCharts(newDate) {
+				["datePicker", "waterDatePicker", "temperatureDatePicker", "humidityDatePicker"].forEach((id) => {
+					const picker = document.getElementById(id);
+					if (picker) picker.value = newDate;
+				});
+
+				precipChart?.loadSpecificDate(newDate);
+				waterChart?.loadSpecificDate(newDate);
+				temperatureChart?.loadSpecificDate(newDate);
+				humidityChart?.loadSpecificDate(newDate);
+			}
+
+			function navigateDay(days, sourcePickerId) {
+				const picker = document.getElementById(sourcePickerId);
+				const current = picker?.value || today;
+				const date = new Date(current);
+				date.setDate(date.getDate() + days);
+				syncHourlyCharts(date.toISOString().split("T")[0]);
+			}
+
+			document.getElementById("btn-prev-day")?.addEventListener("click", () => navigateDay(-1, "datePicker"));
+			document.getElementById("btn-next-day")?.addEventListener("click", () => navigateDay(1, "datePicker"));
+			document.getElementById("btn-water-prev-day")?.addEventListener("click", () => navigateDay(-1, "waterDatePicker"));
+			document.getElementById("btn-water-next-day")?.addEventListener("click", () => navigateDay(1, "waterDatePicker"));
+			document.getElementById("btn-temp-prev-day")?.addEventListener("click", () => navigateDay(-1, "temperatureDatePicker"));
+			document.getElementById("btn-temp-next-day")?.addEventListener("click", () => navigateDay(1, "temperatureDatePicker"));
+			document.getElementById("btn-humidity-prev-day")?.addEventListener("click", () => navigateDay(-1, "humidityDatePicker"));
+			document.getElementById("btn-humidity-next-day")?.addEventListener("click", () => navigateDay(1, "humidityDatePicker"));
+
+			pickerIds.forEach((id) => {
+				document.getElementById(id)?.addEventListener("change", (event) => {
+					if (event.target.value) {
+						syncHourlyCharts(event.target.value);
+					}
+				});
+			});
+
+			document.getElementById("temperature-chart-retry")?.addEventListener("click", () => temperatureChart?.retry());
+			document.getElementById("humidity-chart-retry")?.addEventListener("click", () => humidityChart?.retry());
+
+			bindExport("btn-export-csv", precipChart, "exportPrecipitationData", "datePicker");
+			bindExport("btn-export-water-csv", waterChart, "exportWaterLevelData", "waterDatePicker");
+			bindExport("btn-export-temperature-csv", temperatureChart, "exportTemperatureData", "temperatureDatePicker");
+			bindExport("btn-export-humidity-csv", humidityChart, "exportHumidityData", "humidityDatePicker");
+
+			window.rainfallTrendsChart = rainfallTrendsChart;
+			window.temperatureTrendsChart = temperatureTrendsChart;
+			window.humidityTrendsChart = humidityTrendsChart;
+			window.waterTrendsChart = waterTrendsChart;
+		} catch (error) {
+			console.error("[SITE_DETAIL] Failed:", error);
+			markReady("precipitation");
+			markReady("water");
+			markReady("temperature");
+			markReady("humidity");
+		}
+	});
+</script>
+{% endblock %}
