@@ -20,7 +20,7 @@ from config import (
     config,
     WeatherThresholds,
     UIColorSystem,
-    ColorAPI,
+    ColorAPI, 
     get_template_context
 )
 
