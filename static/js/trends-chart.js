@@ -68,7 +68,7 @@ class TrendsChart {
 			this.yAxisTitle = "Water Level (cm)";
 		} else if (this.dataType === "temperature") {
 			this.unit = "\u00b0C";
-			this.yAxisTitle = "Daily Weather";
+			this.yAxisTitle = "Daily Temperature";
 		} else {
 			this.unit = "%";
 			this.yAxisTitle = "Daily Humidity (%)";
@@ -77,6 +77,21 @@ class TrendsChart {
 		this._temperatureUnitHandler = null;
 
 		console.log(`[${this.chartId}] ${this.dataType} chart initialized`);
+	}
+
+	_getTemperatureAxisMaximum() {
+		if (this.dataType !== "temperature") {
+			return undefined;
+		}
+
+		if (window.TemperatureUnit?.convertFromCelsius) {
+			return window.TemperatureUnit.convertFromCelsius(
+				50,
+				window.TemperatureUnit.getUnit(),
+			);
+		}
+
+		return 50;
 	}
 
 	_getConfig() {
@@ -574,6 +589,9 @@ class TrendsChart {
 				gridColor: styling.gridColor || "#f1f5f9",
 				tickColor: styling.tickColor || "#e2e8f0",
 				...(this.dataType === "temperature" ? {} : { minimum: 0 }),
+				...(this.dataType === "temperature"
+					? { maximum: this._getTemperatureAxisMaximum() }
+					: {}),
 				suffix: ` ${this._getDisplayUnit()}`,
 			},
 

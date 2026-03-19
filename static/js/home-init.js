@@ -228,6 +228,7 @@ const HomeInit = (function () {
 				dateRangeEndpoint: "/api/temperature-date-range",
 				metricType: "temperature",
 				yAxisTitle: "Temperature",
+				maximum: 50,
 				showControls: true,
 				autoLoad: true,
 				stationConfig,

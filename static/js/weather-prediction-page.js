@@ -338,8 +338,10 @@
 	}
 
 	async function fetchPredictions() {
-		const response = await fetch("/api/weather-predictions", {
+		const cacheBust = Date.now();
+		const response = await fetch(`/api/weather-predictions?refresh=true&ts=${cacheBust}`, {
 			method: "GET",
+			cache: "no-store",
 			headers: {
 				Accept: "application/json",
 			},

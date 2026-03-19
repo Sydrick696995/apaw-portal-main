@@ -235,7 +235,7 @@ def weather_data():
 @handle_api_errors
 def weather_predictions():
     """Get weather prediction overview for all stations (GAN-ready scaffold)."""
-    force_refresh = request.args.get('refresh', '').lower() == 'true'
+    force_refresh = request.args.get('refresh', 'true').lower() == 'true'
 
     weather_data = current_app.weather_service.fetch_weather_data(force_refresh=force_refresh)
     cache_status = current_app.weather_service.get_cache_status()
@@ -269,7 +269,7 @@ def weather_predictions():
             'warning': 'Data may be outdated' if is_stale else None,
         }
     }))
-    response.headers['Cache-Control'] = 'public, max-age=30'
+    response.headers['Cache-Control'] = 'no-store, max-age=0'
     return response
 
 

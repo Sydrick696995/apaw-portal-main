@@ -6,11 +6,20 @@ This module implements a hybrid architecture combining:
 - Condition vectors from current weather state and temporal features
 """
 
-import numpy as np
+import hashlib
+import math
+import random
 import warnings
 from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
+
+try:
+    import numpy as np
+    NP_AVAILABLE = True
+except ImportError:
+    np = None
+    NP_AVAILABLE = False
 
 warnings.filterwarnings('ignore')
 
@@ -19,7 +28,7 @@ try:
     from tensorflow import keras
     from tensorflow.keras import layers, Model
     from tensorflow.keras.optimizers import Adam
-    TF_AVAILABLE = True
+    TF_AVAILABLE = NP_AVAILABLE
 except ImportError:
     tf = None
     keras = None
@@ -103,6 +112,160 @@ class ConditionalGANLSTMWeatherModel:
         
         if TF_AVAILABLE:
             self._build_models()
+
+    def _safe_float(self, value: Any, default: float = 0.0) -> float:
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return default
+
+    def _collect_recent_series(self, readings: List[Dict[str, Any]], key: str, limit: int = 24) -> List[float]:
+        series: List[float] = []
+        for row in readings[:limit]:
+            value = row.get(key)
+            if value in (None, ""):
+                continue
+            try:
+                series.append(float(value))
+            except (TypeError, ValueError):
+                continue
+        return series
+
+    def _weighted_recent_mean(self, values: List[float]) -> Optional[float]:
+        if not values:
+            return None
+        weights = list(range(len(values), 0, -1))
+        weighted_sum = sum(v * w for v, w in zip(values, weights))
+        return weighted_sum / sum(weights)
+
+    def _trend(self, values: List[float], lookback: int = 6) -> float:
+        if len(values) < 2:
+            return 0.0
+        window = values[:lookback]
+        if len(window) < 2:
+            return 0.0
+        newest = window[0]
+        oldest = window[-1]
+        step_count = max(len(window) - 1, 1)
+        return (newest - oldest) / step_count
+
+    def _station_seed(self, station_id: str, timestamp: datetime, horizon_key: str) -> int:
+        seed_basis = f"{station_id}|{horizon_key}|{timestamp.strftime('%Y%m%d%H%M')}"
+        digest = hashlib.sha256(seed_basis.encode("utf-8")).hexdigest()[:8]
+        return int(digest, 16)
+
+    def _horizon_profile(self, horizon_key: str) -> Dict[str, float]:
+        profiles: Dict[str, Dict[str, float]] = {
+            "hourly": {
+                "trend_steps": 1.0,
+                "temp_noise": 0.35,
+                "humidity_noise": 1.20,
+                "rain_noise": 0.25,
+                "rain_scale": 1.0,
+            },
+            "daily": {
+                "trend_steps": 6.0,
+                "temp_noise": 0.55,
+                "humidity_noise": 1.80,
+                "rain_noise": 0.40,
+                "rain_scale": 1.15,
+            },
+            "weekly": {
+                "trend_steps": 18.0,
+                "temp_noise": 0.80,
+                "humidity_noise": 2.40,
+                "rain_noise": 0.55,
+                "rain_scale": 1.35,
+            },
+        }
+        return profiles.get(horizon_key, profiles["daily"])
+
+    def _build_signal_fallback_prediction(
+        self,
+        readings: List[Dict[str, Any]],
+        timestamp: datetime,
+        horizon_key: str,
+        station_id: str,
+        num_samples: int,
+    ) -> Dict[str, Any]:
+        if not readings:
+            return {
+                'temperature': [25.0],
+                'humidity': [60.0],
+                'rainfall': [0.0],
+                'temperature_mean': 25.0,
+                'humidity_mean': 60.0,
+                'rainfall_mean': 0.0,
+            }
+
+        latest = readings[0]
+        temp_series = self._collect_recent_series(readings, 'Temperature', limit=24)
+        humidity_series = self._collect_recent_series(readings, 'Humidity', limit=24)
+        rain_series = self._collect_recent_series(readings, 'HourlyRain', limit=24)
+
+        base_temp = self._safe_float(latest.get('Temperature'), default=(temp_series[0] if temp_series else 25.0))
+        base_humidity = self._safe_float(latest.get('Humidity'), default=(humidity_series[0] if humidity_series else 60.0))
+        base_rain = self._safe_float(latest.get('HourlyRain'), default=(rain_series[0] if rain_series else 0.0))
+
+        weighted_temp = self._weighted_recent_mean(temp_series) or base_temp
+        weighted_humidity = self._weighted_recent_mean(humidity_series) or base_humidity
+        weighted_rain = self._weighted_recent_mean(rain_series) or base_rain
+
+        temp_trend = self._trend(temp_series, lookback=8)
+        humidity_trend = self._trend(humidity_series, lookback=8)
+        rain_trend = self._trend(rain_series, lookback=8)
+
+        profile = self._horizon_profile(horizon_key)
+        trend_steps = profile['trend_steps']
+        station_jitter = (self._station_seed(station_id, timestamp, horizon_key) % 1000) / 1000.0
+        diurnal = math.sin((timestamp.hour / 24.0) * 2.0 * math.pi)
+
+        predictions_temp: List[float] = []
+        predictions_humidity: List[float] = []
+        predictions_rain: List[float] = []
+
+        sample_count = max(1, num_samples)
+        base_seed = self._station_seed(station_id, timestamp, horizon_key)
+
+        for idx in range(sample_count):
+            rng = random.Random(base_seed + idx)
+            temp_noise = rng.uniform(-1.0, 1.0) * profile['temp_noise']
+            humidity_noise = rng.uniform(-1.0, 1.0) * profile['humidity_noise']
+            rain_noise = rng.uniform(-1.0, 1.0) * profile['rain_noise']
+
+            temp_pred = (
+                0.62 * base_temp
+                + 0.38 * weighted_temp
+                + (temp_trend * trend_steps)
+                + (diurnal * 0.45)
+                + ((station_jitter - 0.5) * 0.8)
+                + temp_noise
+            )
+
+            humidity_pred = (
+                0.64 * base_humidity
+                + 0.36 * weighted_humidity
+                + (humidity_trend * trend_steps * 0.7)
+                - (diurnal * 1.1)
+                + ((0.5 - station_jitter) * 1.8)
+                + humidity_noise
+            )
+
+            rain_signal = max(0.0, (0.58 * base_rain + 0.42 * weighted_rain) + (rain_trend * trend_steps * 0.9))
+            rain_pred = max(0.0, rain_signal * profile['rain_scale'] + rain_noise)
+
+            predictions_temp.append(max(18.0, min(42.0, temp_pred)))
+            predictions_humidity.append(max(30.0, min(100.0, humidity_pred)))
+            predictions_rain.append(max(0.0, rain_pred))
+
+        return {
+            'temperature': predictions_temp,
+            'humidity': predictions_humidity,
+            'rainfall': predictions_rain,
+            'temperature_mean': sum(predictions_temp) / len(predictions_temp),
+            'humidity_mean': sum(predictions_humidity) / len(predictions_humidity),
+            'rainfall_mean': sum(predictions_rain) / len(predictions_rain),
+        }
     
     def _build_lstm_encoder(self, input_shape: Tuple[int, int]) -> Model:
         """Build LSTM encoder for temporal sequence processing."""
@@ -299,7 +462,9 @@ class ConditionalGANLSTMWeatherModel:
         self,
         readings: List[Dict[str, Any]],
         timestamp: datetime,
-        num_samples: int = 5
+        num_samples: int = 5,
+        horizon_key: str = "daily",
+        station_id: str = "unknown",
     ) -> Dict[str, List[float]]:
         """
         Generate probabilistic weather predictions using the hybrid model.
@@ -321,15 +486,15 @@ class ConditionalGANLSTMWeatherModel:
             'rainfall_mean': None,
         }
         
-        # If model is not available, use baseline fallback
+        # If model is not available, use signal-driven fallback
         if not TF_AVAILABLE or not self.generator:
-            return self._fallback_prediction(readings, timestamp)
+            return self._build_signal_fallback_prediction(readings, timestamp, horizon_key, station_id, num_samples)
         
         try:
             # Prepare input sequences
             sequences, current_state = self._prepare_data_sequences(readings)
             if sequences is None or current_state is None:
-                return self._fallback_prediction(readings, timestamp)
+                return self._build_signal_fallback_prediction(readings, timestamp, horizon_key, station_id, num_samples)
             
             # Extract temporal features
             temporal_features = self._extract_temporal_features(timestamp)
@@ -347,7 +512,9 @@ class ConditionalGANLSTMWeatherModel:
             if self.is_trained or self.model_loaded:
                 # Generate samples for ensemble
                 for _ in range(num_samples):
-                    noise = np.random.normal(0, 1, (1, self.latent_dim))
+                    seed = self._station_seed(station_id, timestamp, horizon_key) + _
+                    rng = np.random.default_rng(seed)
+                    noise = rng.normal(0, 1, (1, self.latent_dim))
                     
                     # Generate predictions
                     raw_prediction = self.generator.predict(
@@ -369,28 +536,12 @@ class ConditionalGANLSTMWeatherModel:
                         for val in raw_prediction[0, :, 2]
                     ])
                     
-                    predictions['temperature'].append(float(temp_pred))
-                    predictions['humidity'].append(float(humidity_pred))
-                    predictions['rainfall'].append(float(rainfall_pred))
+                    profile = self._horizon_profile(horizon_key)
+                    predictions['temperature'].append(float(temp_pred + (profile['trend_steps'] - 6.0) * 0.03))
+                    predictions['humidity'].append(float(humidity_pred + (6.0 - profile['trend_steps']) * 0.04))
+                    predictions['rainfall'].append(float(rainfall_pred * profile['rain_scale']))
             else:
-                # Fallback: use LSTM encoder feature + learned scaling
-                lstm_features = self.lstm_model.predict(sequences, verbose=0)
-                
-                for _ in range(num_samples):
-                    # Scale with LSTM features
-                    temp_offset = float(lstm_features[0, 0] * 2 - 1) * 2
-                    humidity_offset = float(lstm_features[0, 1] * 2 - 1) * 3
-                    rainfall_offset = float(lstm_features[0, 2] * 2) * 0.5
-                    
-                    predictions['temperature'].append(
-                        max(18.0, min(42.0, current_weather['temperature'] + temp_offset))
-                    )
-                    predictions['humidity'].append(
-                        max(30.0, min(100.0, current_weather['humidity'] + humidity_offset))
-                    )
-                    predictions['rainfall'].append(
-                        max(0.0, current_weather['rainfall'] + rainfall_offset)
-                    )
+                return self._build_signal_fallback_prediction(readings, timestamp, horizon_key, station_id, num_samples)
             
             # Calculate statistics
             if predictions['temperature']:
@@ -402,42 +553,7 @@ class ConditionalGANLSTMWeatherModel:
             
         except Exception as e:
             print(f"Prediction error: {e}")
-            return self._fallback_prediction(readings, timestamp)
-    
-    def _fallback_prediction(
-        self,
-        readings: List[Dict[str, Any]],
-        timestamp: datetime
-    ) -> Dict[str, Any]:
-        """Fallback baseline prediction when model unavailable."""
-        if not readings:
-            return {
-                'temperature': [25.0],
-                'humidity': [60.0],
-                'rainfall': [0.0],
-                'temperature_mean': 25.0,
-                'humidity_mean': 60.0,
-                'rainfall_mean': 0.0,
-            }
-        
-        latest = readings[0]
-        temp = float(latest.get('Temperature', 25.0))
-        humidity = float(latest.get('Humidity', 60.0))
-        rainfall = float(latest.get('HourlyRain', 0.0))
-        
-        # Statistical smoothing
-        temp_offset = 0.5
-        humidity_offset = -2.0
-        rainfall_offset = 0.2
-        
-        return {
-            'temperature': [max(18.0, min(42.0, temp + temp_offset))],
-            'humidity': [max(30.0, min(100.0, humidity + humidity_offset))],
-            'rainfall': [max(0.0, rainfall + rainfall_offset)],
-            'temperature_mean': max(18.0, min(42.0, temp + temp_offset)),
-            'humidity_mean': max(30.0, min(100.0, humidity + humidity_offset)),
-            'rainfall_mean': max(0.0, rainfall + rainfall_offset),
-        }
+            return self._build_signal_fallback_prediction(readings, timestamp, horizon_key, station_id, num_samples)
     
     def train(self, training_data: List[Dict[str, Any]], epochs: int = 10, batch_size: int = 32):
         """Train the hybrid model (placeholder for full implementation)."""

@@ -104,11 +104,10 @@ def about():
 
 
 @web_bp.route('/weather')
-@cache.cached(timeout=60)
 @handle_service_errors
 def weather():
     """Render GAN-ready weather prediction overview for all stations."""
-    weather_data = current_app.weather_service.fetch_weather_data()
+    weather_data = current_app.weather_service.fetch_weather_data(force_refresh=True)
     prediction_overview = current_app.weather_prediction_service.get_prediction_overview(
         weather_data=weather_data,
         sites=current_app.config['SITES'],

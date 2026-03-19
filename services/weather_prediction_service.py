@@ -59,8 +59,8 @@ class WeatherPredictionService:
         stations = []
 
         for site in sites:
-            station_id = site["id"]
-            readings = grouped.get(station_id, [])
+            station_id = str(site["id"])
+            readings = grouped.get(self._normalize_station_id(station_id), [])
             stations.append(
                 {
                     "id": station_id,
@@ -83,18 +83,34 @@ class WeatherPredictionService:
             "stations": stations,
         }
 
+    def _normalize_station_id(self, station_id: Any) -> str:
+        return str(station_id or "").strip().lower()
+
     def _group_latest_station_history(
         self,
         weather_data: List[Dict[str, Any]],
         sites: List[Dict[str, Any]],
     ) -> Dict[str, List[Dict[str, Any]]]:
-        station_ids = {site["id"] for site in sites}
-        grouped: Dict[str, List[Dict[str, Any]]] = {station_id: [] for station_id in station_ids}
+        canonical_ids = {self._normalize_station_id(site["id"]) for site in sites}
+        grouped: Dict[str, List[Dict[str, Any]]] = {station_id: [] for station_id in canonical_ids}
+
+        alias_to_canonical: Dict[str, str] = {}
+        for site in sites:
+            canonical = self._normalize_station_id(site.get("id"))
+            alias_to_canonical[canonical] = canonical
+            for alias in site.get("station_ids", []):
+                alias_to_canonical[self._normalize_station_id(alias)] = canonical
 
         for reading in weather_data:
-            station_id = reading.get("StationID")
-            if station_id in grouped:
-                grouped[station_id].append(reading)
+            raw_station_id = (
+                reading.get("StationID")
+                or reading.get("station_id")
+                or reading.get("SiteID")
+            )
+            station_id = self._normalize_station_id(raw_station_id)
+            canonical = alias_to_canonical.get(station_id, station_id)
+            if canonical in grouped:
+                grouped[canonical].append(reading)
 
         for station_id, readings in grouped.items():
             readings.sort(
@@ -103,7 +119,7 @@ class WeatherPredictionService:
                 or "",
                 reverse=True,
             )
-            grouped[station_id] = readings[:48]
+            grouped[station_id] = readings[:72]
 
         return grouped
 
@@ -112,26 +128,32 @@ class WeatherPredictionService:
         readings: List[Dict[str, Any]],
         site: Dict[str, Any] = None,
     ) -> Dict[str, Dict[str, Any]]:
-        latest = readings[0] if readings else {}
         current_timestamp = datetime.now()
+        station_id = str((site or {}).get("id", "unknown"))
         
         # Generate predictions using CGAN+LSTM hybrid model
         hourly_pred = self.weather_model.predict(
             readings, 
             current_timestamp,
-            num_samples=5
+            num_samples=7,
+            horizon_key="hourly",
+            station_id=station_id,
         )
         
         daily_pred = self.weather_model.predict(
             readings,
             current_timestamp + timedelta(hours=12),
-            num_samples=5
+            num_samples=7,
+            horizon_key="daily",
+            station_id=station_id,
         )
         
         weekly_pred = self.weather_model.predict(
             readings,
             current_timestamp + timedelta(days=3),
-            num_samples=5
+            num_samples=7,
+            horizon_key="weekly",
+            station_id=station_id,
         )
         
         return {

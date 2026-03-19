@@ -6,6 +6,7 @@ class WeatherMetricChart {
 		this.metricType = config.metricType || "temperature";
 		this.yAxisTitle = config.yAxisTitle || "Value";
 		this.minimum = config.minimum;
+		this.maximum = config.maximum;
 		this.decimals = config.decimals ?? 1;
 		this.showControls = config.showControls !== false;
 		this.autoLoad = config.autoLoad !== false;
@@ -110,6 +111,21 @@ class WeatherMetricChart {
 				window.TemperatureUnit.getUnit(),
 			);
 		}
+		return value;
+	}
+
+	_getAxisBound(value) {
+		if (typeof value !== "number") {
+			return undefined;
+		}
+
+		if (this.metricType === "temperature" && window.TemperatureUnit?.convertFromCelsius) {
+			return window.TemperatureUnit.convertFromCelsius(
+				value,
+				window.TemperatureUnit.getUnit(),
+			);
+		}
+
 		return value;
 	}
 
@@ -338,9 +354,15 @@ class WeatherMetricChart {
 		this.chart.options.axisY.titleFontSize = dims.fontSize + 2;
 		this.chart.options.axisY.suffix = ` ${this._getDisplayUnit()}`;
 		if (typeof this.minimum === "number") {
-			this.chart.options.axisY.minimum = this.minimum;
+			this.chart.options.axisY.minimum = this._getAxisBound(this.minimum);
 		} else {
 			delete this.chart.options.axisY.minimum;
+		}
+
+		if (typeof this.maximum === "number") {
+			this.chart.options.axisY.maximum = this._getAxisBound(this.maximum);
+		} else {
+			delete this.chart.options.axisY.maximum;
 		}
 
 		if (this.chart.options.legend) {
@@ -389,7 +411,12 @@ class WeatherMetricChart {
 				gridColor: "#f1f5f9",
 				gridThickness: 1,
 				suffix: ` ${this._getDisplayUnit()}`,
-				...(typeof this.minimum === "number" ? { minimum: this.minimum } : {}),
+				...(typeof this.minimum === "number"
+					? { minimum: this._getAxisBound(this.minimum) }
+					: {}),
+				...(typeof this.maximum === "number"
+					? { maximum: this._getAxisBound(this.maximum) }
+					: {}),
 			},
 			toolTip: {
 				shared: true,
